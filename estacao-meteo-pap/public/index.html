@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estação de Monitorização da Qualidade do Ar - PAP</title>
+  <link rel="icon" type="image/jpeg" href="icon.jpg" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-overlay: rgba(15, 23, 42, 0.86);
+      --card-bg: rgba(30, 41, 59, 0.92);
+      --card-border: rgba(148, 163, 184, 0.18);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+      background: linear-gradient(var(--bg-overlay), var(--bg-overlay)), url('fundo.jpg') no-repeat center center fixed;
+      background-size: cover;
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 18px 24px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand img {
+      width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 2px solid var(--primary);
+    }
+
+    .brand h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .brand p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-btn {
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text-muted);
+      border: 1px solid var(--card-border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 0.9rem;
+    }
+
+    .nav-btn:hover { color: #fff; border-color: var(--primary); }
+    .nav-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .active-location-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 22px;
+      backdrop-filter: blur(8px);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .locais-layout {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 22px;
+    }
+
+    @media (max-width: 860px) {
+      .locais-layout { grid-template-columns: 1fr; }
+    }
+
+    .locais-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+    }
+
+    .local-item {
+      background: rgba(15, 23, 42, 0.75);
+      border: 2px solid var(--card-border);
+      border-radius: 12px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .local-item:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+    }
+
+    .local-item.selected {
+      border-color: var(--success);
+      background: rgba(16, 185, 129, 0.12);
+    }
+
+    .local-item h3 { font-size: 1.05rem; }
+    .local-item p { font-size: 0.85rem; color: var(--text-muted); }
+
+    .badge-ativo {
+      display: inline-block;
+      background: var(--success);
+      color: #064e3b;
+      font-weight: 700;
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      align-self: flex-start;
+    }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      font-size: 0.95rem;
+    }
+
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      font-size: 0.9rem;
+    }
+
+    .btn:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #052e16; }
+    .btn-success:hover { background: #059669; color: #fff; }
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+    }
+    .btn-outline.active {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .alert-banner {
+      padding: 14px 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .alert-normal {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+    }
+    .alert-danger {
+      background: rgba(239, 68, 68, 0.22);
+      border: 1px solid var(--danger);
+      color: #fca5a5;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.78; }
+    }
+
+    .sensors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .sensor-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 18px;
+      text-align: center;
+    }
+
+    .sensor-card .label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .sensor-card .value {
+      font-size: 1.9rem;
+      font-weight: 800;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+    }
+
+    .chart-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+      height: 250px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--card-border);
+    }
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.55);
+    }
+    tr:hover td { background: rgba(255, 255, 255, 0.03); }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .compare-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--primary);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .compare-card h4 {
+      color: #93c5fd;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+    }
+    .compare-metric {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.2);
+      font-size: 0.88rem;
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <img src="icon.jpg" alt="Ícone Estação" />
+        <div>
+          <h1>Estação de Monitorização da Qualidade do Ar</h1>
+          <p>Sistema IoT Portátil • Arduino Uno WiFi Rev2 + Supabase</p>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
+        <div class="active-location-pill" id="headerLocalAtivo">
+          📍 Local Ativo: A carregar...
+        </div>
+        <nav class="nav-tabs">
+          <button class="nav-btn active" data-view="view-locais" onclick="mudarVista('view-locais')">
+            1. Selecionar Local
+          </button>
+          <button class="nav-btn" data-view="view-monitor" onclick="mudarVista('view-monitor')">
+            2. Monitorização em Direto
+          </button>
+          <button class="nav-btn" data-view="view-historico" onclick="mudarVista('view-historico')">
+            3. Histórico & Comparação por Local
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- VISTA 1: PÁGINA INICIAL (SELEÇÃO E REGISTO DE LOCAIS) -->
+    <section id="view-locais" class="view-section active">
+      <div class="locais-layout">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📍 Selecione o Local da Medição</h2>
+              <p style="font-size:0.85rem; color:var(--text-muted);">
+                Escolha o espaço onde a estação está a operar. Todas as leituras seguintes ficarão associadas a este local.
+              </p>
+            </div>
+            <button class="btn btn-outline" onclick="carregarLocais()">🔄 Atualizar</button>
+          </div>
+
+          <div id="listaLocaisGrid" class="locais-grid">
+            <p style="color:var(--text-muted);">A carregar locais do Supabase...</p>
+          </div>
+
+          <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
+            <button class="btn btn-success" onclick="mudarVista('view-monitor')">
+              Avançar para Monitorização em Direto ➡️
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">➕ Registar Novo Local</h2>
+          </div>
+          <form onsubmit="registarNovoLocal(event)">
+            <div class="form-group">
+              <label for="novoLocalNome">Nome do Local *</label>
+              <input type="text" id="novoLocalNome" placeholder="Ex.: Sala de Servidores, Oficina B..." required />
+            </div>
+            <div class="form-group">
+              <label for="novoLocalDesc">Descrição / Notas (opcional)</label>
+              <input type="text" id="novoLocalDesc" placeholder="Ex.: Piso 1, junto à janela..." />
+            </div>
+            <button type="submit" class="btn" style="width:100%;">Guardar e Selecionar Local</button>
+          </form>
+          <p id="msgNovoLocal" style="margin-top:10px; font-size:0.85rem;"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 2: MONITORIZAÇÃO EM DIRETO, GRÁFICOS E DEFINIÇÕES -->
+    <section id="view-monitor" class="view-section">
+      <div id="alertBanner" class="alert-banner alert-normal">
+        <span>✅ Estado Ambiental Normal — Todos os parâmetros dentro dos limites.</span>
+        <span id="lastUpdateText" style="font-size:0.8rem; opacity:0.85;">A aguardar leitura...</span>
+      </div>
+
+      <div class="sensors-grid">
+        <div class="sensor-card">
+          <div class="label">🌡️ Temperatura (DHT22)</div>
+          <div class="value" id="valTemp" style="color:#22d3ee;">-- °C</div>
+        </div>
+        <div class="sensor-card">
+          <div class="label">💧 Humidade (DHT22)</div>
+          <div class="value" id="valHum" style="color:#60a5fa;">-- %</div>
+        </div>
+        <div class="sensor-card">
+          <div class="label">🔥 Gás / Fumo (MQ-2)</div>
+          <div class="value" id="valMq2" style="color:#fb923c;">--</div>
+        </div>
+        <div class="sensor-card">
+          <div class="label">🧪 Metano CH₄ (MQ-4)</div>
+          <div class="value" id="valMq4" style="color:#f472b6;">-- %</div>
+        </div>
+        <div class="sensor-card">
+          <div class="label">☀️ Luminosidade (LDR)</div>
+          <div class="value" id="valLdr" style="color:#facc15;">--</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📈 Evolução dos Sensores</h2>
+            <p style="font-size:0.82rem; color:var(--text-muted);">
+              As medições são guardadas automaticamente no Supabase a cada 30s para manter o histórico contínuo.
+            </p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline active" id="btnPeriodoRealtime" onclick="definirPeriodo('realtime')">Tempo Real</button>
+            <button class="btn btn-outline" id="btnPeriodo1h" onclick="definirPeriodo('1h')">Última Hora</button>
+            <button class="btn btn-outline" id="btnPeriodo24h" onclick="definirPeriodo('24h')">Últimas 24h</button>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-box"><canvas id="chartTemp"></canvas></div>
+          <div class="chart-box"><canvas id="chartHum"></canvas></div>
+          <div class="chart-box"><canvas id="chartMq2"></canvas></div>
+          <div class="chart-box"><canvas id="chartMq4"></canvas></div>
+          <div class="chart-box"><canvas id="chartLdr"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🚨 Histórico Permanente de Alertas (Supabase)</h2>
+            <p style="font-size:0.82rem; color:var(--text-muted);">Registos guardados na base de dados com o respetivo local.</p>
+          </div>
+          <span id="dbStatusBadge" class="active-location-pill">A verificar Supabase...</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data / Hora</th>
+                <th>Local</th>
+                <th>Motivo do Alerta</th>
+                <th>Temp.</th>
+                <th>Hum.</th>
+                <th>MQ-2</th>
+                <th>MQ-4</th>
+                <th>LDR</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaAlertasBody">
+              <tr><td colspan="8" style="text-align:center; color:var(--text-muted);">A carregar alertas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">⚙️ Definições de Alertas, Buzzer e Cores do OLED</h2>
+        </div>
+        <div class="settings-grid">
+          <div class="form-group">
+            <label>Temp. Máx (°C)</label>
+            <input type="number" id="cfgTempMax" value="35" />
+          </div>
+          <div class="form-group">
+            <label>Humidade Máx (%)</label>
+            <input type="number" id="cfgHumMax" value="80" />
+          </div>
+          <div class="form-group">
+            <label>MQ-2 Máx (0-1023)</label>
+            <input type="number" id="cfgMq2Max" value="300" />
+          </div>
+          <div class="form-group">
+            <label>MQ-4 Máx (%)</label>
+            <input type="number" id="cfgMq4Max" value="40" />
+          </div>
+          <div class="form-group">
+            <label>LDR Mínimo</label>
+            <input type="number" id="cfgLdrMin" value="50" />
+          </div>
+          <div class="form-group">
+            <label>Buzzer Sonoro</label>
+            <select id="cfgBuzzer">
+              <option value="true">Ativado</option>
+              <option value="false">Silenciado</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Melodia de Alerta</label>
+            <select id="cfgMusica">
+              <option value="1">1 - Sirene Rápida</option>
+              <option value="2">2 - Alarme Industrial</option>
+              <option value="3">3 - Bips Curtos</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Cor Alerta OLED</label>
+            <input type="color" id="cfgCorAlerta" value="#ff0000" style="height:42px; padding:2px;" />
+          </div>
+        </div>
+
+        <div style="margin-top:16px; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+          <div class="form-group" style="margin-bottom:0; min-width:220px;">
+            <label>Palavra-passe Admin</label>
+            <input type="password" id="cfgSenha" placeholder="admin123" />
+          </div>
+          <button class="btn" onclick="guardarDefinicoes()">💾 Guardar Definições</button>
+          <button class="btn btn-danger" onclick="limparAlertas()">🗑️ Limpar Alertas</button>
+        </div>
+        <p id="msgDefinicoes" style="margin-top:10px; font-size:0.85rem;"></p>
+      </div>
+    </section>
+
+    <!-- VISTA 3: HISTÓRICO E COMPARAÇÃO POR LOCAL -->
+    <section id="view-historico" class="view-section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📊 Histórico de Medições por Local</h2>
+            <p style="font-size:0.85rem; color:var(--text-muted);">
+              Selecione um local para ver todas as medições gravadas e marque pelo menos <strong>3 medições anteriores</strong> para comparar.
+            </p>
+          </div>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <select id="filtroHistoricoLocal" onchange="carregarHistoricoPorLocal()" style="min-width:230px;">
+              <option value="todos">Todos os Locais</option>
+            </select>
+            <button class="btn btn-outline" onclick="selecionarUltimas3()">✨ Comparar Últimas 3</button>
+            <button class="btn btn-outline" onclick="carregarHistoricoPorLocal()">🔄 Atualizar</button>
+          </div>
+        </div>
+
+        <div id="painelComparacao" style="display:none; margin-bottom:24px; padding:18px; background:rgba(15,23,42,0.65); border:1px solid var(--primary); border-radius:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <h3 style="font-size:1.05rem;">🔍 Comparação de Medições Selecionadas (<span id="qtdComparadas">0</span>)</h3>
+            <span id="avisoMinimo3" style="font-size:0.82rem; color:#fbbf24;"></span>
+          </div>
+
+          <div id="compareCardsGrid" class="compare-grid"></div>
+
+          <div class="chart-box" style="margin-top:16px; height:270px;">
+            <canvas id="chartComparacao"></canvas>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:45px;">Comp.</th>
+                <th>Data / Hora</th>
+                <th>Local</th>
+                <th>Temp. (°C)</th>
+                <th>Hum. (%)</th>
+                <th>MQ-2 (Gás)</th>
+                <th>MQ-4 (CH₄)</th>
+                <th>LDR (Luz)</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaMedicoesLocalBody">
+              <tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Selecione um local para consultar o histórico.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let periodoAtual = 'realtime';
+    let listaLocaisCache = [];
+    let medicoesHistoricoCache = [];
+    let idsSelecionadosComparacao = new Set();
+    let charts = {};
+    let chartComparacao = null;
+
+    function mudarVista(idVista) {
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+
+      document.getElementById(idVista).classList.add('active');
+      document.querySelector(`.nav-btn[data-view="${idVista}"]`).classList.add('active');
+
+      if (idVista === 'view-historico') {
+        carregarHistoricoPorLocal();
+      }
+    }
+
+    async function carregarLocais() {
+      try {
+        const res = await fetch('/api/locais');
+        const data = await res.json();
+        listaLocaisCache = data.locais || [];
+        const ativo = data.localAtivo;
+
+        atualizarBadgeLocalAtivo(ativo);
+
+        const grid = document.getElementById('listaLocaisGrid');
+        const selectFiltro = document.getElementById('filtroHistoricoLocal');
+        const valorAnteriorSelect = selectFiltro.value;
+
+        if (listaLocaisCache.length === 0) {
+          grid.innerHTML = '<p style="color:var(--text-muted);">Nenhum local registado ainda. Crie o primeiro ao lado.</p>';
+          return;
+        }
+
+        grid.innerHTML = listaLocaisCache.map(loc => {
+          const isSelected = ativo && ativo.id === loc.id;
+          return `
+            <div class="local-item ${isSelected ? 'selected' : ''}" onclick="selecionarLocal(${loc.id})">
+              <div>
+                <h3>${loc.nome}</h3>
+                <p>${loc.descricao || 'Sem descrição adicional'}</p>
+              </div>
+              ${isSelected
+                ? '<span class="badge-ativo">✓ Local Ativo</span>'
+                : '<span style="font-size:0.8rem; color:#93c5fd;">Clique para selecionar</span>'}
+            </div>
+          `;
+        }).join('');
+
+        selectFiltro.innerHTML = '<option value="todos">Todos os Locais</option>' +
+          listaLocaisCache.map(loc => `<option value="${loc.id}">${loc.nome}</option>`).join('');
+
+        if (valorAnteriorSelect && valorAnteriorSelect !== 'todos') {
+          selectFiltro.value = valorAnteriorSelect;
+        } else if (ativo) {
+          selectFiltro.value = String(ativo.id);
+        }
+      } catch (err) {
+        console.error('Erro ao carregar locais:', err);
+      }
+    }
+
+    function atualizarBadgeLocalAtivo(local) {
+      const el = document.getElementById('headerLocalAtivo');
+      if (local) {
+        el.textContent = `📍 Local Ativo: ${local.nome}`;
+      } else {
+        el.textContent = '📍 Nenhum local selecionado';
+      }
+    }
+
+    async function selecionarLocal(localId) {
+      try {
+        const res = await fetch('/api/locais/selecionar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ local_id: localId })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          await carregarLocais();
+        }
+      } catch (err) {
+        alert('Erro ao selecionar local.');
+      }
+    }
+
+    async function registarNovoLocal(e) {
+      e.preventDefault();
+      const nome = document.getElementById('novoLocalNome').value.trim();
+      const descricao = document.getElementById('novoLocalDesc').value.trim();
+      const msg = document.getElementById('msgNovoLocal');
+
+      try {
+        const res = await fetch('/api/locais', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome, descricao })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Erro ao criar local');
+
+        document.getElementById('novoLocalNome').value = '';
+        document.getElementById('novoLocalDesc').value = '';
+        msg.style.color = '#6ee7b7';
+        msg.textContent = `✅ Local "${data.local.nome}" registado e definido como ativo!`;
+        await carregarLocais();
+      } catch (err) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = `❌ ${err.message}`;
+      }
+    }
+
+    function criarGrafico(canvasId, label, cor) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      return new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [{
+            label,
+            data: [],
+            borderColor: cor,
+            backgroundColor: cor + '22',
+            borderWidth: 2,
+            tension: 0.3,
+            fill: true,
+            pointRadius: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#e2e8f0' } }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8', maxTicksLimit: 8 }, grid: { color: 'rgba(148,163,184,0.1)' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } }
+          }
+        }
+      });
+    }
+
+    function inicializarGraficos() {
+      charts.temp = criarGrafico('chartTemp', 'Temperatura (°C)', '#22d3ee');
+      charts.hum = criarGrafico('chartHum', 'Humidade (%)', '#60a5fa');
+      charts.mq2 = criarGrafico('chartMq2', 'Gás/Fumo MQ-2', '#fb923c');
+      charts.mq4 = criarGrafico('chartMq4', 'Metano MQ-4 (%)', '#f472b6');
+      charts.ldr = criarGrafico('chartLdr', 'Luminosidade LDR', '#facc15');
+    }
+
+    function definirPeriodo(novoPeriodo) {
+      periodoAtual = novoPeriodo;
+      document.getElementById('btnPeriodoRealtime').classList.toggle('active', novoPeriodo === 'realtime');
+      document.getElementById('btnPeriodo1h').classList.toggle('active', novoPeriodo === '1h');
+      document.getElementById('btnPeriodo24h').classList.toggle('active', novoPeriodo === '24h');
+      atualizarEstado();
+    }
+
+    async function atualizarEstado() {
+      try {
+        const res = await fetch(`/api/estado?periodo=${periodoAtual}`);
+        const data = await res.json();
+
+        if (data.localAtivo) {
+          atualizarBadgeLocalAtivo(data.localAtivo);
+        }
+
+        if (data.ultimaLeitura) {
+          const u = data.ultimaLeitura;
+          document.getElementById('valTemp').textContent = `${u.temperatura.toFixed(1)} °C`;
+          document.getElementById('valHum').textContent = `${u.humidade.toFixed(1)} %`;
+          document.getElementById('valMq2').textContent = u.mq2;
+          document.getElementById('valMq4').textContent = `${u.mq4} %`;
+          document.getElementById('valLdr').textContent = u.ldr;
+
+          const hora = new Date(u.criado_em).toLocaleTimeString('pt-PT');
+          document.getElementById('lastUpdateText').textContent = `Última leitura: ${hora} (${u.local_nome || 'Geral'})`;
+        }
+
+        const banner = document.getElementById('alertBanner');
+        if (data.alerta && data.alerta.ativo) {
+          banner.className = 'alert-banner alert-danger';
+          banner.firstElementChild.textContent = `🚨 ALERTA ATIVO: ${data.alerta.motivo}`;
+        } else {
+          banner.className = 'alert-banner alert-normal';
+          banner.firstElementChild.textContent = '✅ Estado Ambiental Normal — Todos os parâmetros dentro dos limites.';
+        }
+
+        const hist = data.historico || [];
+        const labels = hist.map(item => {
+          const d = new Date(item.criado_em);
+          return periodoAtual === '24h'
+            ? d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
+            : d.toLocaleTimeString('pt-PT');
+        });
+
+        atualizarSerie(charts.temp, labels, hist.map(i => i.temperatura));
+        atualizarSerie(charts.hum, labels, hist.map(i => i.humidade));
+        atualizarSerie(charts.mq2, labels, hist.map(i => i.mq2));
+        atualizarSerie(charts.mq4, labels, hist.map(i => i.mq4));
+        atualizarSerie(charts.ldr, labels, hist.map(i => i.ldr));
+      } catch (err) {
+        console.error('Erro ao atualizar estado:', err);
+      }
+    }
+
+    function atualizarSerie(chart, labels, valores) {
+      chart.data.labels = labels;
+      chart.data.datasets[0].data = valores;
+      chart.update('none');
+    }
+
+    async function carregarAlertas() {
+      const tbody = document.getElementById('tabelaAlertasBody');
+      const badge = document.getElementById('dbStatusBadge');
+
+      try {
+        const res = await fetch('/api/alertas');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Erro BD');
+
+        badge.textContent = '🟢 Supabase Conectado';
+        const alertas = data.alertas || [];
+
+        if (alertas.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Sem alertas registados.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = alertas.map(a => `
+          <tr>
+            <td>${new Date(a.criado_em).toLocaleString('pt-PT')}</td>
+            <td><strong>${a.locais ? a.locais.nome : 'Geral'}</strong></td>
+            <td style="color:#fca5a5; font-weight:600;">${a.motivo}</td>
+            <td>${a.temperatura}°C</td>
+            <td>${a.humidade}%</td>
+            <td>${a.mq2}</td>
+            <td>${a.mq4}%</td>
+            <td>${a.ldr}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        badge.textContent = '🟠 Erro na base de dados';
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#fca5a5;">Erro: ${err.message}</td></tr>`;
+      }
+    }
+
+    async function carregarHistoricoPorLocal() {
+      const localId = document.getElementById('filtroHistoricoLocal').value || 'todos';
+      const tbody = document.getElementById('tabelaMedicoesLocalBody');
+
+      try {
+        const res = await fetch(`/api/medicoes?local_id=${localId}&limite=100`);
+        const data = await res.json();
+        medicoesHistoricoCache = data.medicoes || [];
+        idsSelecionadosComparacao.clear();
+
+        if (medicoesHistoricoCache.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted);">Ainda não existem medições gravadas para este local.</td></tr>';
+          renderizarComparacao();
+          return;
+        }
+
+        medicoesHistoricoCache.slice(0, 3).forEach(m => idsSelecionadosComparacao.add(m.id));
+
+        renderizarTabelaMedicoesLocal();
+        renderizarComparacao();
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#fca5a5;">Erro ao carregar medições: ${err.message}</td></tr>`;
+      }
+    }
+
+    function renderizarTabelaMedicoesLocal() {
+      const tbody = document.getElementById('tabelaMedicoesLocalBody');
+      tbody.innerHTML = medicoesHistoricoCache.map(m => {
+        const checked = idsSelecionadosComparacao.has(m.id) ? 'checked' : '';
+        return `
+          <tr>
+            <td>
+              <input type="checkbox" ${checked} onchange="alternarSelecaoComparacao(${m.id})" />
+            </td>
+            <td>${new Date(m.criado_em).toLocaleString('pt-PT')}</td>
+            <td><strong>${m.locais ? m.locais.nome : 'Geral'}</strong></td>
+            <td>${Number(m.temperatura).toFixed(1)} °C</td>
+            <td>${Number(m.humidade).toFixed(1)} %</td>
+            <td>${m.mq2}</td>
+            <td>${m.mq4} %</td>
+            <td>${m.ldr}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function alternarSelecaoComparacao(id) {
+      if (idsSelecionadosComparacao.has(id)) {
+        idsSelecionadosComparacao.delete(id);
+      } else {
+        idsSelecionadosComparacao.add(id);
+      }
+      renderizarComparacao();
+    }
+
+    function selecionarUltimas3() {
+      idsSelecionadosComparacao.clear();
+      medicoesHistoricoCache.slice(0, 3).forEach(m => idsSelecionadosComparacao.add(m.id));
+      renderizarTabelaMedicoesLocal();
+      renderizarComparacao();
+    }
+
+    function renderizarComparacao() {
+      const painel = document.getElementById('painelComparacao');
+      const grid = document.getElementById('compareCardsGrid');
+      const qtdEl = document.getElementById('qtdComparadas');
+      const avisoEl = document.getElementById('avisoMinimo3');
+
+      const selecionadas = medicoesHistoricoCache
+        .filter(m => idsSelecionadosComparacao.has(m.id))
+        .reverse();
+
+      if (selecionadas.length === 0) {
+        painel.style.display = 'none';
+        return;
+      }
+
+      painel.style.display = 'block';
+      qtdEl.textContent = selecionadas.length;
+      avisoEl.textContent = selecionadas.length < 3
+        ? '⚠️ Selecione pelo menos 3 medições na tabela abaixo para uma comparação completa.'
+        : '✅ Comparação ativa entre ' + selecionadas.length + ' medições.';
+
+      grid.innerHTML = selecionadas.map((m, idx) => `
+        <div class="compare-card">
+          <h4>Medição #${idx + 1} • ${new Date(m.criado_em).toLocaleString('pt-PT')}</h4>
+          <div class="compare-metric"><span>Local:</span><strong>${m.locais ? m.locais.nome : 'Geral'}</strong></div>
+          <div class="compare-metric"><span>Temperatura:</span><strong>${Number(m.temperatura).toFixed(1)} °C</strong></div>
+          <div class="compare-metric"><span>Humidade:</span><strong>${Number(m.humidade).toFixed(1)} %</strong></div>
+          <div class="compare-metric"><span>Gás MQ-2:</span><strong>${m.mq2}</strong></div>
+          <div class="compare-metric"><span>Metano MQ-4:</span><strong>${m.mq4} %</strong></div>
+          <div class="compare-metric"><span>Luz LDR:</span><strong>${m.ldr}</strong></div>
+        </div>
+      `).join('');
+
+      const ctx = document.getElementById('chartComparacao').getContext('2d');
+      if (chartComparacao) chartComparacao.destroy();
+
+      const labels = selecionadas.map((m, idx) => `#${idx + 1} (${new Date(m.criado_em).toLocaleTimeString('pt-PT')})`);
+      chartComparacao = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Temp (°C)', data: selecionadas.map(m => m.temperatura), backgroundColor: '#22d3ee' },
+            { label: 'Hum (%)', data: selecionadas.map(m => m.humidade), backgroundColor: '#60a5fa' },
+            { label: 'MQ-2', data: selecionadas.map(m => m.mq2), backgroundColor: '#fb923c' },
+            { label: 'MQ-4 (%)', data: selecionadas.map(m => m.mq4), backgroundColor: '#f472b6' },
+            { label: 'LDR', data: selecionadas.map(m => m.ldr), backgroundColor: '#facc15' }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#e2e8f0' } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' } },
+            y: { ticks: { color: '#94a3b8' } }
+          }
+        }
+      });
+    }
+
+    async function guardarDefinicoes() {
+      const msg = document.getElementById('msgDefinicoes');
+      const payload = {
+        senha: document.getElementById('cfgSenha').value,
+        tempMax: document.getElementById('cfgTempMax').value,
+        humMax: document.getElementById('cfgHumMax').value,
+        mq2Max: document.getElementById('cfgMq2Max').value,
+        mq4Max: document.getElementById('cfgMq4Max').value,
+        ldrMin: document.getElementById('cfgLdrMin').value,
+        buzzerAtivo: document.getElementById('cfgBuzzer').value === 'true',
+        musicaAlerta: document.getElementById('cfgMusica').value,
+        corAlerta: document.getElementById('cfgCorAlerta').value
+      };
+
+      try {
+        const res = await fetch('/api/definicoes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Erro ao guardar');
+
+        msg.style.color = '#6ee7b7';
+        msg.textContent = '✅ Definições guardadas e aplicadas ao Arduino!';
+      } catch (err) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = `❌ ${err.message}`;
+      }
+    }
+
+    async function limparAlertas() {
+      const senha = document.getElementById('cfgSenha').value;
+      const msg = document.getElementById('msgDefinicoes');
+      if (!confirm('Tem a certeza que pretende apagar todos os alertas do Supabase?')) return;
+
+      try {
+        const res = await fetch('/api/alertas', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ senha })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.erro || 'Erro ao limpar');
+
+        msg.style.color = '#6ee7b7';
+        msg.textContent = '🗑️ Histórico de alertas limpo com sucesso.';
+        carregarAlertas();
+      } catch (err) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = `❌ ${err.message}`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      inicializarGraficos();
+      await carregarLocais();
+      await atualizarEstado();
+      await carregarAlertas();
+
+      setInterval(atualizarEstado, 3000);
+      setInterval(carregarAlertas, 15000);
+    });
+  </script>
+</body>
+</html>
