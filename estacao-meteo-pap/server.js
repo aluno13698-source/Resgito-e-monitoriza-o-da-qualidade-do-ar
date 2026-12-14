@@ -46,7 +46,7 @@ let definicoes = {
   mq2Max: 300,
   mq4Max: 40,
   ldrMin: 50,
-  senhaAdmin: 'admin123',
+  senhaAdmin: (process.env.ADMIN_PASSWORD || 'admin123').trim(),
   corFundo: '000000',
   corTexto: 'FFFFFF',
   corTemp: '00FFFF',
